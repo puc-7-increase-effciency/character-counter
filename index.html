@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>文字数カウンター</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday writing tool, calm and exact
+   IDEA 原稿用紙: white paper, vermilion grid, sumi ink
+   PICTURE the live count drawn huge, plus a live manuscript page (横書き / 縦書き) filling as you type
+   COLOUR pure white ground, sumi #1b1b1b ink, vermilion #d4381c lines, pale vermilion wash
+   TYPE Zen Kaku Gothic New 900 for numerals and title, 400 for text
+   LAYOUT laptop: editor + checker left 3/5, count + stats right 2/5; below, manuscript band. phone: title, count, editor, stats */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141210);--ink:light-dark(#1b1b1b,#efeae4);--mute:light-dark(#6b625c,#a89f97);--red:#DBE1F1;--acc:light-dark(#3a4a78,#DBE1F1);--wash:light-dark(#f5f7fc,#181b24);--line:light-dark(#d3d9ec,#3a4258);--panel:light-dark(#ffffff,#1c1917);--hi:light-dark(#fff1a8,#5a4a10)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{border-top:6px solid var(--red)}
+header .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:900}
+h2{font-size:22px;margin:0 0 4px;font-weight:900}
+.sub{color:var(--mute);margin:0;font-size:14px}
+main.wrap{display:flex;flex-direction:column;gap:clamp(16px,2.5vw,28px)}
+.ed{display:flex;flex-direction:column;gap:10px}
+.ed>label{font-weight:700;font-size:15px}
+.tw{position:relative;max-width:100%;background:var(--panel);border-radius:4px}
+textarea,.hl{margin:0;padding:18px 20px;font:17px/2 "Zen Kaku Gothic New",sans-serif;border:1.5px solid var(--ink);border-radius:4px;white-space:pre-wrap;overflow-wrap:break-word;scrollbar-gutter:stable}
+textarea{position:relative;display:block;width:100%;min-height:340px;resize:vertical;color:var(--ink);background-color:transparent;background-image:linear-gradient(var(--line) 1px,transparent 1px);background-size:100% 34px;background-position:0 51px;background-attachment:local;outline:none;overflow-y:auto}
+.hl{position:absolute;inset:0;color:transparent;overflow:hidden;pointer-events:none;border-color:transparent}
+.hl mark{color:transparent;border-radius:3px;background:transparent;animation:glow 2.2s ease-out}
+@keyframes glow{0%{background:var(--hi);box-shadow:0 0 0 3px var(--hi)}15%{background:var(--hi);box-shadow:0 0 0 5px var(--hi),0 0 18px 6px color-mix(in srgb,var(--hi) 80%,transparent)}60%{background:var(--hi);box-shadow:0 0 0 2px var(--hi)}100%{background:transparent;box-shadow:none}}
+.chk li.cur{background:var(--wash)}
+textarea:focus-visible{box-shadow:0 0 0 3px var(--red);border-color:var(--acc)}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:4px;border:1.5px solid var(--ink);background:var(--panel);color:var(--ink);cursor:pointer}
+button:hover{background:var(--wash)}
+button:disabled{opacity:.5;cursor:wait}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button.pri{background:var(--red);border-color:var(--red);color:#1b1b1b}
+button.pri:hover{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+#msg{color:var(--acc);font-size:14px;margin-left:auto}
+.chk{border:1.5px solid var(--ink);border-radius:4px;background:var(--panel)}
+.chk[hidden]{display:none}
+.chk .hd{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--line)}
+.chk .hd b{font-size:16px}
+.chk ol{list-style:none;margin:0;padding:0;max-height:360px;overflow:auto}
+.chk li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
+.chk li:last-child{border-bottom:0}
+.tag{font-size:12px;padding:2px 8px;border-radius:3px;background:var(--wash);color:var(--acc);white-space:nowrap;font-weight:700}
+.chk .q{cursor:pointer;font-size:15px}
+.chk .q mark{background:var(--hi);color:inherit;padding:0 2px}
+.chk .q small{display:block;color:var(--mute);font-size:13px}
+.chk li button{min-height:36px;font-size:13px;padding:0 10px}
+.chk .none{padding:14px;color:var(--mute);font-size:14px}
+.res{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:clamp(16px,2.5vw,32px);align-items:start}
+.res h2{font-size:18px;margin:0 0 8px;padding:6px 12px;background:var(--red);color:#1b1b1b;border-radius:4px 4px 0 0}
+.res .box{border:1.5px solid var(--red);border-radius:4px}
+.res .box h2{margin:0;border-radius:0}
+.res .box .in{padding:4px 14px 12px}
+table{width:100%;border-collapse:collapse}
+th,td{padding:9px 6px;border-bottom:1px solid var(--line);text-align:left;font-weight:400}
+th{color:var(--mute);font-size:15px;white-space:nowrap}
+td{text-align:right;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+td small{font-size:13px;font-weight:400;color:var(--mute);margin-left:4px}
+tr:last-child th,tr:last-child td{border-bottom:0}
+tr.main td{font-size:30px;font-weight:900}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px}
+.note{font-size:13px;color:var(--mute);margin:6px 0 0}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px;margin-top:10px}
+.cb{display:flex;align-items:center;gap:6px;cursor:pointer;font-size:15px;min-height:44px}
+.cb input{width:18px;height:18px;accent-color:var(--acc)}
+.seg{display:inline-flex;border:1.5px solid var(--ink);border-radius:6px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-height:44px;padding:0 18px;background:var(--panel)}
+.seg button+button{border-left:1.5px solid var(--ink)}
+.seg button[aria-pressed=true]{background:var(--red);color:#1b1b1b;font-weight:700}
+body.plain .ms,body.plain #msSet,body.plain tr.msr{display:none}
+body:not(.plain) textarea,body:not(.plain) .hl{padding-right:76px}
+.hl .pb{display:inline-block;width:0;height:34px;vertical-align:top;box-shadow:-2px 0 0 var(--acc);user-select:none}
+.hl .pb::before{content:"";position:absolute;left:0;right:0;border-top:2px dashed var(--acc)}
+.hl .pb::after{content:attr(data-p);position:absolute;right:6px;transform:translateY(-50%);font-size:12px;line-height:1;padding:4px 7px;border-radius:10px;background:var(--acc);color:var(--bg);font-weight:700;white-space:nowrap}
+.hl .pb.first{box-shadow:none}
+.hl .pb.first::before{display:none}
+.hl .pb.first::after{transform:translateY(4px)}
+body.plain textarea{background-image:none}
+.row input[type=number]{width:6.5em;font:inherit;font-size:16px;min-height:40px;padding:0 10px;border:1.5px solid var(--ink);border-radius:4px;background:var(--panel);color:var(--ink)}
+.row input.s{width:4.6em}
+.ms{border-top:1px solid var(--line);background:var(--wash)}
+.prt{display:flex;align-items:center;gap:10px;flex-wrap:wrap;max-width:520px}
+#pmsg{font-size:13px;color:var(--mute);flex:1 1 220px}
+.ms .hd{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.ms p{margin:0;color:var(--mute);font-size:14px}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(16px,3vw,40px);align-items:start}
+.pages{direction:rtl;display:flex;gap:16px;overflow-x:auto;padding-bottom:8px;scroll-snap-type:x mandatory;align-items:flex-start}
+.pg{direction:ltr;flex:0 0 100%;scroll-snap-align:start;container-type:inline-size}
+#pagesH{direction:ltr;flex-direction:column;overflow-x:hidden;overflow-y:auto;scroll-snap-type:y mandatory;padding-bottom:0;padding-right:4px}
+#pagesH .pg{flex:none;width:100%}
+.pg b{display:block;font-size:17px;margin-bottom:8px;font-weight:900}
+.pg b small{font-size:13px;color:var(--mute);font-weight:500;margin-left:8px}
+.grid{display:grid;background:var(--panel);border:2px solid var(--red);padding:2px}
+.grid span{aspect-ratio:1;border:.5px solid var(--line);display:grid;place-items:center;line-height:1;overflow:hidden;font-size:min(22px,calc(100cqi / var(--c) * .62))}
+.grid span.f{background:#000;color:#fff}
+.grid span.h{font-size:min(13px,calc(100cqi / var(--c) * .38));letter-spacing:-.1em}
+.v .grid span{writing-mode:vertical-rl;text-orientation:upright}
+@media(max-width:700px){.cols{grid-template-columns:minmax(0,1fr)}}
+footer{color:var(--mute);font-size:13px}
+footer p{margin:0 0 6px}
+.priv .em{color:light-dark(#c62828,#ff7a6b);font-weight:700}
+.priv{margin:10px 0 0;padding:8px 12px;border-left:4px solid var(--red);background:var(--wash);font-size:13px;line-height:1.6;max-width:760px}
+.msnote{margin-top:18px;color:var(--mute);font-size:13px}
+.msnote p{margin:0 0 6px}
+@media(max-width:900px){.res{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.two{grid-template-columns:minmax(0,1fr)}textarea{min-height:260px}}
+@media(max-width:480px){.chk li{grid-template-columns:minmax(0,1fr) auto}.chk li .tag{grid-column:1/-1;justify-self:start}}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="wrap">
+    <div><h1>文字数カウンター</h1>
+    <p class="sub" style="margin-top:8px">文章を入力・貼り付けると、文字数やバイト数をリアルタイムに数えます。</p>
+    <p class="priv">書いた文章はこのブラウザの中だけで扱い、どこにも送信しません。他の人がこのページを開いても表示されません。<br>自動保存はされません。一時的に保存したい場合は<strong class="em">「一時保存」</strong>ボタンを押してください。</p></div>
+    <div class="seg" role="group" aria-label="表示の切り替え">
+      <button type="button" data-v="plain" aria-pressed="true">標準</button>
+      <button type="button" data-v="ms" aria-pressed="false">原稿用紙</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap band" style="padding-top:0">
+  <section class="ed">
+    <label for="t">文章</label>
+    <div class="tools">
+      <button class="pri" id="countBtn" type="button">カウント</button>
+      <button id="clear" type="button">リセット</button>
+      <button id="undo" type="button" hidden>元に戻す</button>
+    </div>
+    <div class="tw" id="tw"><div class="hl" id="hl" aria-hidden="true"></div><textarea id="t" spellcheck="false" placeholder="ここに文章を入力または貼り付けてください"></textarea></div>
+    <div class="tools">
+      <button id="copy" type="button">コピー</button>
+      <button id="check" type="button">誤字脱字を確認</button>
+      <button id="tmpSave" type="button">一時保存</button>
+      <button id="tmpLoad" type="button" hidden>一時保存を開く</button>
+      <button id="tmpDel" type="button" hidden>一時保存を消す</button>
+      <span id="msg" role="status"></span>
+    </div>
+    <section class="chk" id="chk" hidden aria-live="polite">
+      <div class="hd"><b id="chkTitle">確認結果</b><div class="tools"><button type="button" id="prev">前へ</button><button type="button" id="next">次へ</button><button type="button" id="chkClose">閉じる</button></div></div>
+      <ol id="chkList"></ol>
+    </section>
+  </section>
+
+  <section class="res" aria-live="polite">
+    <div class="box">
+      <h2>文字数</h2>
+      <div class="in two">
+        <table><tbody id="stA"></tbody></table>
+        <table><tbody id="stB"></tbody></table>
+      </div>
+    </div>
+    <div>
+      <div class="box">
+        <h2>文章分析</h2>
+        <div class="in"><table><tbody id="stC"></tbody></table>
+        <p class="note">読了時間は1分に600字・200語、発表時間は1分に300字・150語として計算した目安です。</p></div>
+      </div>
+      <div class="box" id="msSet" style="margin-top:16px">
+        <h2>原稿用紙の設定</h2>
+        <div class="in">
+          <div class="row">
+            <label for="cpl">1行</label><input id="cpl" class="s" type="number" min="5" max="80" inputmode="numeric"><span>字</span>
+            <label for="lpp">1枚</label><input id="lpp" class="s" type="number" min="5" max="60" inputmode="numeric"><span>行</span>
+          </div>
+          <label class="cb"><input type="checkbox" id="fit">入力欄の幅も1行の字数に合わせる</label>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<section class="band ms">
+  <div class="wrap">
+    <div class="hd">
+      <div><h2>原稿用紙換算</h2><p id="mstxt"></p></div>
+      <div class="prt">
+        <button class="pri" id="printBtn" type="button">印刷する</button>
+        <span id="pmsg" role="status">A4横・20字×20行の縦書き原稿用紙をPDFで保存します。保存したPDFを開いて印刷してください。</span>
+      </div>
+    </div>
+    <div class="cols">
+      <div class="pages" id="pagesH"></div>
+      <div class="pages v" id="pagesV"></div>
+    </div>
+    <div class="msnote">
+      <p>原稿用紙の枚数は「1行◯字×1枚◯行」の設定で折り返して数えます。改行すると次の行へ送り、空いた行も1行と数えます。</p>
+      <p>行頭に来る句読点（。、）や閉じ括弧（」』）など）は、前の行の最後のマスにぶら下げます。</p>
+      <p>入力欄の点線と「◯枚目」は、次の枚が始まる位置の目印です。本文には含まれないので、コピーにも文字数にも入りません。</p>
+      <p>プレビューはすべての枚を表示します。横書きは下へ、縦書きは下へスクロールすると左の次の枚へ進みます。</p>
+      <p>「印刷する」は、A4横・20字×20行の縦書き原稿用紙をPDFで保存します。設定の字数にかかわらず20×20で、左上に作成した年月日と時刻、右下にページ番号が入ります。</p>
+    </div>
+  </div>
+</section>
+
+<footer class="band"><div class="wrap">
+  <p>文字数は全角・半角とも1文字で、空白と改行も1文字として数えます（絵文字や結合文字は見た目の1文字を1字）。異体字セレクタの付いた異体字は2文字と数え、その数を「異体字」に表示します。改行・空白除くでは、半角・全角の空白とタブを除きます。</p>
+  <p>行数は改行で区切った行の数です。原稿用紙は「1行◯字×1枚◯行」の設定で折り返し、行頭に来る句読点や閉じ括弧は前の行の最後のマスにぶら下げます。英単語数は半角英数字のまとまりを1語として数えます。</p>
+  <p>バイト数は改行を2バイト（CR+LF）として、各文字コードに変換した大きさです。UTF-16はBOMなし、JISはISO-2022-JPで切り替えの制御コードも含みます。入力した文章はどこにも送信されず、自動保存もしません。「一時保存」を押したときだけ、このブラウザの中に1件保存します。</p>
+  <p>「誤字脱字を確認」はこのページの中だけで、助詞の重複、ら抜き言葉、よくある誤用、括弧の対応、カタカナで書く言葉のひらがな書き（ぱそこん、めーる など）を調べます。</p>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/encoding-japanese/2.2.0/encoding.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const t=$('t'),cpl=$('cpl'),lpp=$('lpp'),fit=$('fit');
+const seg=typeof Intl!=='undefined'&&Intl.Segmenter?new Intl.Segmenter('ja',{granularity:'grapheme'}):null;
+const chars=s=>seg?Array.from(seg.segment(s),x=>x.segment):Array.from(s);
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const fmt=n=>n.toLocaleString('ja-JP');
+const esc=x=>String(x).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const isNL=c=>c==='\n'||c==='\r\n'||c==='\r';
+const HANG=new Set(['。','、','，','．','」','』','）','】','〕','〉','》','”','’']);
+let undoText=null,view='plain',pageStarts=[],dpT=0;
+
+function isItai(c){
+  for(const ch of c){const p=ch.codePointAt(0);if((p>=0xFE00&&p<=0xFE0D)||(p>=0xE0100&&p<=0xE01EF))return true}
+  return false;
+}
+
+function encBytes(s){
+  const lf=s.replace(/\r\n?|\n/g,'\r\n');
+  const u16=lf.length*2;
+  if(typeof Encoding!=='undefined'){
+    try{
+      const code=Encoding.stringToCode(lf);
+      const len=to=>Encoding.convert(code,{to,from:'UNICODE'}).length;
+      return {u16,sjis:len('SJIS'),euc:len('EUCJP'),jis:len('JIS'),approx:false};
+    }catch(e){}
+  }
+  let sjis=0,euc=0,jis=0,m='a';
+  for(const c of lf){
+    const p=c.codePointAt(0);
+    const a=p<=0x7f,k=p>=0xff61&&p<=0xff9f;
+    sjis+=a||k?1:2;euc+=a?1:2;
+    const nm=a?'a':k?'k':'j';
+    if(nm!==m){jis+=3;m=nm}
+    jis+=nm==='j'?2:1;
+  }
+  if(m!=='a')jis+=3;
+  return {u16,sjis,euc,jis,approx:true};
+}
+
+function layout(s,N){
+  const rows=[],starts=[];rows.starts=starts;
+  if(s==='')return rows;
+  const parts=s.split(/(\r\n|\r|\n)/);
+  let pos=0;
+  for(let j=0;j<parts.length;j+=2){
+    const ln=parts[j],cs=chars(ln);
+    if(!cs.length){rows.push([]);starts.push(pos)}
+    else{
+      const off=[0];for(const c of cs)off.push(off[off.length-1]+c.length);
+      let i=0;
+      while(i<cs.length){
+        starts.push(pos+off[i]);
+        const row=cs.slice(i,i+N);i+=N;
+        if(i<cs.length&&HANG.has(cs[i])){row[row.length-1]+=cs[i];i++}
+        rows.push(row);
+      }
+    }
+    pos+=ln.length+(parts[j+1]||'').length;
+  }
+  return rows;
+}
+
+function count(s,N,L){
+  const cs=chars(s);
+  let nl=0,sp=0,itai=0;
+  for(const c of cs){if(isNL(c))nl++;else if(/^[\s\u3000]$/.test(c))sp++;else if(isItai(c))itai++}
+  const all=cs.length+itai,nonl=all-nl,nosp=nonl-sp;
+  const lines=s===''?0:s.split(/\r\n|\r|\n/).length;
+  const rows=layout(s,N);
+  const pages=rows.length?Math.ceil(rows.length/L):0;
+  const wl=s.match(/[A-Za-z0-9]+(?:['’\-.][A-Za-z0-9]+)*/g)||[];
+  const words=wl.length,enChars=wl.join('').length;
+  const jp=Math.max(0,nosp-enChars-(s.match(/[!-\/:-@\[-`{-~]/g)||[]).length);
+  const read=jp/600*60+words/200*60,talk=jp/300*60+words/150*60;
+  const utf8=new TextEncoder().encode(s.replace(/\r\n?|\n/g,'\r\n')).length;
+  return {all,nonl,nosp,lines,rows,pages,itai,words,read,talk,utf8,...encBytes(s)};
+}
+function dur(sec){sec=Math.round(sec);if(sec<60)return `${sec}秒`;const m=Math.floor(sec/60),r=sec%60;return m>=60?`${Math.floor(m/60)}時間${m%60}分`:`${m}分${r?r+'秒':''}`}
+
+function render(){
+  const N=clampN(cpl.value,5,80,20),L=clampN(lpp.value,5,60,20);
+  const c=count(t.value,N,L);
+  const ap=c.approx?'バイト（概算）':'バイト';
+  const row=([k,v,u],cls)=>{if(k==='原稿用紙')cls='msr';return `<tr${cls?` class="${cls}"`:''}><th scope="row">${k}</th><td>${v}<small>${u}</small></td></tr>`};
+  const A=[['文字数',fmt(c.all),'文字'],['改行除く',fmt(c.nonl),'文字'],['改行・空白除く',fmt(c.nosp),'文字'],['行数',fmt(c.lines),'行'],['原稿用紙',fmt(c.pages),`枚（${N}×${L}）`],['異体字',fmt(c.itai),'文字']];
+  const B=[['UTF-8',fmt(c.utf8),'バイト'],['UTF-16',fmt(c.u16),'バイト'],['Shift-JIS',fmt(c.sjis),ap],['EUC-JP',fmt(c.euc),ap],['JIS',fmt(c.jis),ap]];
+  const C=[['読了時間',dur(c.read),'（黙読）'],['発表時間',dur(c.talk),'（音読）'],['英単語数',fmt(c.words),'単語']];
+  $('stA').innerHTML=A.map((r,i)=>row(r,i===0?'main':'')).join('');
+  $('stB').innerHTML=B.map(r=>row(r)).join('');
+  $('stC').innerHTML=C.map(r=>row(r)).join('');
+  const plain=view==='plain';
+  $('tw').style.width=fit.checked&&!plain?`calc(${N} * 17px + 118px)`:'';
+  pageStarts=[];
+  if(!plain)for(let p=0;p<c.pages;p++)pageStarts.push(c.rows.starts[p*L]);
+  paintHL();
+  clearTimeout(dpT);
+  if(!plain){if(c.pages>8)dpT=setTimeout(()=>drawPages(c.rows,c.pages,N,L),250);else drawPages(c.rows,c.pages,N,L)}
+}
+function clampN(v,a,b,d){v=parseInt(v,10);return isNaN(v)?d:Math.min(b,Math.max(a,v))}
+
+function fitH(){const box=$('pagesH'),pg=box.firstElementChild;box.style.maxHeight=pg&&pg.offsetHeight?pg.offsetHeight+'px':''}
+const roH=typeof ResizeObserver!=='undefined'?new ResizeObserver(()=>fitH()):null;
+function drawPages(rows,pages,N,L){
+  const shown=Math.max(1,pages);
+  const cell=ch=>ch===undefined?'<span></span>':`<span class="f${chars(ch).length>1?' h':''}">${esc(ch)}</span>`;
+  for(const v of [false,true]){
+    const cols=v?L:N,rws=v?N:L,name=v?'縦書き':'横書き';
+    let html='';
+    for(let p=0;p<shown;p++){
+      let cells='';
+      for(let y=0;y<rws;y++)for(let x=0;x<cols;x++){
+        const r=v?(cols-1-x):y,i=v?y:x;
+        cells+=cell((rows[p*L+r]||[])[i]);
+      }
+      html+=`<div class="pg"><b>${name}${shown>1?`<small>${p+1}枚目／${pages}枚</small>`:''}</b><div class="grid" style="grid-template-columns:repeat(${cols},minmax(0,1fr));--c:${cols}">${cells}</div></div>`;
+    }
+    $(v?'pagesV':'pagesH').innerHTML=html;
+    if(!v)fitH();
+  }
+  $('mstxt').textContent=`${N*L}字詰め（${N}字×${L}行）。`+(pages>1?`全${pages}枚。下へスクロールすると次の枚へ進みます（縦書きは左へ進みます）。`:'改行で次の行へ送ります。');
+}
+
+/* ---------- 誤字脱字チェック ---------- */
+const DICT=[
+  ['シュミレーション','シミュレーション','よくある書き間違い'],
+  ['シュミレート','シミュレート','よくある書き間違い'],
+  ['コミニュケーション','コミュニケーション','よくある書き間違い'],
+  ['コミュニュケーション','コミュニケーション','よくある書き間違い'],
+  ['アボガド','アボカド','よくある書き間違い'],
+  ['ふいんき','ふんいき','よくある書き間違い'],
+  ['こんにちわ','こんにちは','「は」が正しい表記'],
+  ['こんばんわ','こんばんは','「は」が正しい表記'],
+  ['とゆう','という','話し言葉の表記'],
+  ['すいません','すみません','書き言葉では「すみません」'],
+  ['的を得','的を射','慣用句の誤用'],
+  ['汚名挽回','汚名返上','慣用句の誤用（名誉挽回／汚名返上）'],
+  ['怒り心頭に達','怒り心頭に発','慣用句の誤用'],
+  ['取り付く暇','取り付く島','慣用句の誤用'],
+  ['足元をすくわれ','足をすくわれ','慣用句の誤用'],
+  ['頭痛が痛','頭痛がす','重複表現'],
+  ['一番最初','最初','重複表現'],
+  ['一番最後','最後','重複表現'],
+  ['後で後悔','後悔','重複表現'],
+  ['あらかじめ予約','予約','重複表現'],
+  ['予め予約','予約','重複表現'],
+  ['過半数を超え','過半数を占め','重複表現'],
+  ['違和感を感じ','違和感を覚え','重複表現'],
+  ['被害を被','被害を受け','重複表現'],
+  ['ご確認してください','ご確認ください','敬語の誤り'],
+  ['おっしゃられ','おっしゃ','二重敬語'],
+  ['ご覧になられ','ご覧にな','二重敬語'],
+  ['お召し上がりになられ','お召し上がりにな','二重敬語']
+];
+const RA=/(見|来|着|寝|食べ|出|起き|借り|考え|決め|信じ|逃げ|覚え|生き|居|投げ|止め|閉じ)(れる|れない|れた|れます|れません|れれば)/g;
+const RA_FIX={'見':'見ら','来':'来ら','着':'着ら','寝':'寝ら','食べ':'食べら','出':'出ら','起き':'起きら','借り':'借りら','考え':'考えら','決め':'決めら','信じ':'信じら','逃げ':'逃げら','覚え':'覚えら','生き':'生きら','居':'居ら','投げ':'投げら','止め':'止めら','閉じ':'閉じら'};
+
+/* カタカナで書く言葉（ひらがな書きを検出） */
+const KANA='メールアドレス アイスクリーム スマートフォン インターネット チョコレート パイナップル プロジェクト ミーティング スケジュール ダウンロード アップロード コンピューター ホームページ キーボード プリンター スクリーン ボールペン シャーペン パスワード プレゼント クリスマス パーティー コンピュータ レストラン エネルギー マニュアル メッセージ プログラム テーブル タクシー コーヒー ジュース ケーキ スポーツ サッカー テニス ゴルフ ピアノ ギター データ ファイル アプリ サイト ページ システム サービス メニュー ニュース バナナ トマト レモン メロン チーズ バター ミルク プリン ラーメン カレー パスタ ピザ シャツ グループ チーム メンバー リーダー デザイン イメージ アイデア ブログ ユーザー ログイン クリック ボール プール ペット トイレ ベッド ソファ カーテン エアコン アニメ ゲーム オレンジ キャベツ ピーマン バイク ペンギン ライオン パンダ コアラ チョコ パソコン スマホ テレビ カメラ ノート ネット メール アイス ビール ワイン ソフト テスト レポート プレゼン ルール チェック コメント ランチ ディナー デート カード タオル ハンカチ ポケット バッグ マウス モニター バイト'.split(' ').sort((a,b)=>b.length-a.length);
+const toHira=s=>s.replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60));
+const toKata=s=>s.replace(/[ぁ-ゖ]/g,c=>String.fromCharCode(c.charCodeAt(0)+0x60));
+const MARKED=/[ーぁぃぅぇぉゃゅょっ]/;
+const PARTICLE=/^[をにがはでとのもへやねよか、。！？!?\s」』）)]?$/;
+const LOAN=/ふぁ|ふぃ|ふぇ|ふぉ|てぃ|でぃ|とぅ|どぅ|うぃ|うぇ|うぉ|しぇ|じぇ|ゔ/g;
+const CASUAL=['すごー','おーい','えーと','えーっと','うーん','あーあ','よーし','ほーら','ふーん','へーえ','そーいう','そーだ','ねー','あー','よー','もー','まー','わー','いーや','やーだ','なーんだ'];
+function kataRules(s,add){
+  const hits=[],over=(i,l)=>hits.some(h=>i<h.i+h.l&&h.i<i+l);
+  for(const k of KANA){
+    const h=toHira(k);let i=s.indexOf(h);
+    while(i>=0){
+      const nx=s[i+h.length]||'';
+      if(!over(i,h.length)&&(MARKED.test(h)||PARTICLE.test(nx)||!/[ぁ-ゖ]/.test(nx))){hits.push({i,l:h.length});add(i,h.length,'カタカナ',`カタカナで書く言葉です。「${k}」`,k)}
+      i=s.indexOf(h,i+h.length);
+    }
+  }
+  let m;LOAN.lastIndex=0;
+  while((m=LOAN.exec(s))){if(!over(m.index,m[0].length)){hits.push({i:m.index,l:m[0].length});add(m.index,m[0].length,'カタカナ','外来語の書き方です。カタカナで書く言葉かもしれません',null)}}
+  const re=/[ぁ-ゖ]ー+[ぁ-ゖ]?/g;
+  while((m=re.exec(s))){
+    let a=m.index,b=m.index+m[0].length;
+    while(a>0&&/[ぁ-ゖー]/.test(s[a-1]))a--;
+    while(b<s.length&&/[ぁ-ゖー]/.test(s[b]))b++;
+    const run=s.slice(a,b);
+    if(over(m.index,m[0].length)||CASUAL.some(w=>run.includes(w))||(run.length<=3&&/ー$/.test(run)))continue;
+    hits.push({i:m.index,l:m[0].length});
+    add(m.index,m[0].length,'カタカナ','ひらがなに長音「ー」が使われています。カタカナで書く言葉かもしれません',null);
+  }
+}
+
+function rules(s){
+  const out=[],add=(i,len,tag,msg,fix)=>out.push({i,len,tag,msg,fix,src:s.slice(i,i+len)});
+  let m;
+  const each=(re,f)=>{re.lastIndex=0;while((m=re.exec(s))){f(m);if(m[0]==='')re.lastIndex++}};
+  kataRules(s,add);
+  each(/([をがにでへ])\1/g,m=>add(m.index,2,'脱字・衍字',`助詞「${m[1]}」が重なっています`,m[1]));
+  each(/([。、，．！？])\1+|。、|、。/g,m=>add(m.index,m[0].length,'記号',`句読点が重なっています`,m[0][0]));
+  each(/([一-龯]{2,})\1/g,m=>add(m.index,m[0].length,'衍字',`「${m[1]}」が2回続いています`,m[1]));
+  each(RA,m=>add(m.index,m[1].length+1,'ら抜き',`ら抜き言葉。「${RA_FIX[m[1]]}${m[2]}」が正式`,RA_FIX[m[1]]+'れ'));
+  each(/(してる|してた|してます|してました|思ってる|知ってる|やってる|言ってる|見てる)/g,m=>{const f=m[0].replace(/て(る|た|ます|ました)$/,'てい$1');add(m.index,m[0].length,'い抜き',`い抜き言葉。書き言葉では「${f}」`,f)});
+  for(const [w,f,why] of DICT){let i=s.indexOf(w);while(i>=0){add(i,w.length,'誤用',`${why}。「${f}」`,f);i=s.indexOf(w,i+w.length)}}
+  each(/[\uff61-\uff9f]+/g,m=>add(m.index,m[0].length,'半角カナ','半角カタカナが使われています',null));
+  each(/[ \u3000]+(?=\n|$)/g,m=>add(m.index,m[0].length,'空白','行末に余分な空白があります',''));
+  const hw=/[0-9A-Za-z]/.test(s);
+  if(hw)each(/[０-９Ａ-Ｚａ-ｚ]+/g,m=>add(m.index,m[0].length,'表記ゆれ','全角と半角の英数字が混ざっています',m[0].replace(/[０-９Ａ-Ｚａ-ｚ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0))));
+  for(const [o,c] of [['「','」'],['『','』'],['（','）'],['(',')'],['【','】']]){
+    const st=[];
+    for(let i=0;i<s.length;i++){if(s[i]===o)st.push(i);else if(s[i]===c){if(st.length)st.pop();else add(i,1,'括弧',`閉じ括弧「${c}」に対応する「${o}」がありません`,null)}}
+    st.forEach(i=>add(i,1,'括弧',`「${o}」が閉じられていません`,null));
+  }
+  each(/[^。！？!?\n]{120,}[。！？!?]?/g,m=>add(m.index,m[0].length,'長文',`一文が${chars(m[0]).length}字あります。分けると読みやすくなります`,null));
+  const desu=(s.match(/(です|ます|でした|ました)[。！？]/g)||[]).length,da=(s.match(/(である|だ|だった)[。！？]/g)||[]).length;
+  if(desu&&da){const re=desu>=da?/(である|だった|だ)[。！？]/g:/(です|ます|でした|ました)[。！？]/g;each(re,m=>add(m.index,m[0].length-1,'文体',`です・ます調とだ・である調が混ざっています（${desu}対${da}）`,null))}
+  return out.sort((a,b)=>a.i-b.i);
+}
+
+let found=[],cur=-1;
+function showList(items,title,jump){
+  found=items;cur=-1;
+  $('check').textContent='誤字脱字を確認し直す';
+  $('chk').hidden=false;
+  $('chkTitle').textContent=title;
+  $('chkList').innerHTML=items.length?items.map((x,k)=>{
+    const ctxA=esc(t.value.slice(Math.max(0,x.i-8),x.i)),ctxB=esc(t.value.slice(x.i+x.len,x.i+x.len+8));
+    const fix=x.fix!=null?`<button type="button" data-fix="${k}">${x.fix===''?'削除':'直す'}</button>`:'<span></span>';
+    return `<li><span class="tag${x.ai?' ai':''}">${esc(x.tag)}</span><span class="q" data-go="${k}">…${ctxA}<mark>${esc(x.src)||'␣'}</mark>${ctxB}…<small>${esc(x.msg)}${x.fix?`→「${esc(x.fix)}」`:''}</small></span>${fix}</li>`;
+  }).join(''):'<li class="none">気になる箇所は見つかりませんでした。</li>';
+  $('prev').hidden=$('next').hidden=items.length<2;
+  if(jump&&items.length)goTo(0);
+}
+const hl=$('hl');
+let glowT=0,markR=null;
+function clearHL(){markR=null;clearTimeout(glowT)}
+function paintHL(){
+  const s=t.value;
+  if(!pageStarts.length&&!markR){hl.textContent='';return}
+  const cuts=new Set([0,s.length]);
+  pageStarts.forEach(p=>cuts.add(p));
+  if(markR){cuts.add(markR.i);cuts.add(markR.i+markR.len)}
+  const pts=[...cuts].sort((a,b)=>a-b);
+  let html='';
+  for(let k=0;k<pts.length;k++){
+    const a=pts[k],pi=pageStarts.indexOf(a);
+    if(pi>=0)html+='<i class="pb'+(pi===0?' first':'')+'" data-p="'+(pi+1)+'枚目"></i>';
+    if(markR&&a===markR.i&&markR.len===0)html+='<mark>&nbsp;</mark>';
+    if(k===pts.length-1)break;
+    const seg=esc(s.slice(a,pts[k+1]));
+    html+=markR&&a>=markR.i&&a<markR.i+markR.len?'<mark>'+seg+'</mark>':seg;
+  }
+  hl.innerHTML=html+'\n';
+  hl.scrollTop=t.scrollTop;
+}
+function goTo(k){
+  const x=found[k];if(!x)return;
+  cur=k;
+  document.querySelectorAll('#chkList li').forEach((li,j)=>li.classList.toggle('cur',j===k));
+  const li=document.querySelectorAll('#chkList li')[k];if(li)li.scrollIntoView({block:'nearest'});
+  markR={i:x.i,len:x.len};paintHL();
+  const mk=hl.querySelector('mark');
+  t.focus({preventScroll:true});t.setSelectionRange(x.i,x.i+x.len);
+  t.scrollTop=Math.max(0,mk.offsetTop-t.clientHeight/3);
+  hl.scrollTop=t.scrollTop;
+  const r=t.getBoundingClientRect(),y=r.top+mk.offsetTop-t.scrollTop;
+  if(y<60||y>innerHeight-60)scrollTo({top:scrollY+y-innerHeight/3,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+  mk.style.animation='none';void mk.offsetWidth;mk.style.animation='';
+  clearTimeout(glowT);glowT=setTimeout(()=>{markR=null;paintHL()},2400);
+}
+function runCheck(){const r=rules(t.value);showList(r,`確認結果 ${r.length}件`,true)}
+$('prev').addEventListener('click',()=>found.length&&goTo((cur-1+found.length)%found.length));
+$('next').addEventListener('click',()=>found.length&&goTo((cur+1)%found.length));
+t.addEventListener('scroll',()=>{hl.scrollTop=t.scrollTop});
+$('chkList').addEventListener('click',e=>{
+  const gEl=e.target.closest('[data-go]'),fEl=e.target.closest('[data-fix]');
+  if(fEl){
+    const x=found[+fEl.dataset.fix];
+    if(t.value.slice(x.i,x.i+x.len)!==x.src){flash('本文が変わったので、もう一度確認してください');return}
+    undoText=t.value;$('undo').hidden=false;
+    t.value=t.value.slice(0,x.i)+x.fix+t.value.slice(x.i+x.len);
+    schedule();
+    const d=x.fix.length-x.len;
+    const rest=found.filter(y=>y!==x).map(y=>y.i>x.i?{...y,i:y.i+d}:y).filter(y=>t.value.slice(y.i,y.i+y.len)===y.src);
+    clearHL();showList(rest,`確認結果 ${rest.length}件`);flash('直しました');
+  }else if(gEl)goTo(+gEl.dataset.go);
+});
+$('check').addEventListener('click',runCheck);
+$('chkClose').addEventListener('click',()=>$('chk').hidden=true);
+
+/* ---------- 入力・保存 ---------- */
+let raf=0,slow=0;
+function schedule(){
+  cancelAnimationFrame(raf);clearTimeout(slow);
+  if(t.value.length>30000)slow=setTimeout(render,200);else raf=requestAnimationFrame(render);
+}
+function flash(m){const el=$('msg');el.textContent=m;clearTimeout(flash.t);flash.t=setTimeout(()=>el.textContent='',2600)}
+async function copy(text,m){try{await navigator.clipboard.writeText(text);flash(m)}catch(e){flash('コピーできませんでした')}}
+
+t.addEventListener('input',()=>{clearHL();schedule()});
+$('countBtn').addEventListener('click',()=>{render();flash('カウントしました')});
+cpl.addEventListener('input',()=>{store.set('cc-cpl',cpl.value);render()});
+lpp.addEventListener('input',()=>{store.set('cc-lpp',lpp.value);render()});
+fit.addEventListener('change',()=>{store.set('cc-fit',fit.checked?'1':'0');render()});
+$('copy').addEventListener('click',()=>copy(t.value,'文章をコピーしました'));
+$('clear').addEventListener('click',()=>{if(!t.value)return;undoText=t.value;t.value='';$('undo').hidden=false;$('chk').hidden=true;render();t.focus();flash('リセットしました')});
+$('undo').addEventListener('click',()=>{if(undoText===null)return;t.value=undoText;undoText=null;$('undo').hidden=true;schedule();t.focus();flash('元に戻しました')});
+
+try{localStorage.removeItem('cc-text')}catch(e){}
+t.value='';
+/* 一時保存：ボタンを押したときだけ、このブラウザに保存する */
+function tmpGet(){try{const v=JSON.parse(store.get('cc-temp')||'null');return v&&typeof v.text==='string'?v:null}catch(e){return null}}
+function tmpUI(){
+  const v=tmpGet(),ld=$('tmpLoad'),dl=$('tmpDel');
+  ld.hidden=dl.hidden=!v;
+  if(v){const d=new Date(v.time),p=n=>String(n).padStart(2,'0');ld.textContent=`一時保存を開く（${d.getMonth()+1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}）`}
+}
+$('tmpSave').addEventListener('click',()=>{
+  if(!t.value){flash('保存する文章がありません');return}
+  store.set('cc-temp',JSON.stringify({text:t.value,time:Date.now()}));
+  if(tmpGet()){tmpUI();flash('一時保存しました')}else flash('このブラウザでは保存できませんでした');
+});
+$('tmpLoad').addEventListener('click',()=>{
+  const v=tmpGet();if(!v)return;
+  if(t.value&&t.value!==v.text){undoText=t.value;$('undo').hidden=false}
+  t.value=v.text;clearHL();$('chk').hidden=true;render();t.focus();flash('一時保存した文章を開きました');
+});
+$('tmpDel').addEventListener('click',()=>{try{localStorage.removeItem('cc-temp')}catch(e){}tmpUI();flash('一時保存を消しました')});
+tmpUI();
+cpl.value=store.get('cc-cpl')||'20';lpp.value=store.get('cc-lpp')||'20';
+fit.checked=store.get('cc-fit')==='1';
+function setView(v){view=v==='ms'?'ms':'plain';store.set('cc-view',view);document.body.classList.toggle('plain',view==='plain');document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===view));render()}
+document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.v)));
+view=store.get('cc-view')==='ms'?'ms':'plain';document.body.classList.toggle('plain',view==='plain');document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===view));
+if(roH)roH.observe($('pagesH'));
+/* ---------- 印刷用PDF（A4横・20×20・縦書き） ---------- */
+{
+const PC='#a6761d';
+const ROT=new Set(Array.from('ー－—―…‥～〜「」『』（）()［］[]【】〈〉《》〔〕｛｝{}＝=→←-–:：;；<>＜＞|｜'));
+const PUN=new Set(Array.from('。、，．,.'));
+const SMALL=new Set(Array.from('ぁぃぅぇぉっゃゅょゎゕゖァィゥェォッャュョヮヵヶ'));
+let jsLoad=null;
+const loadPDF=()=>jsLoad||(jsLoad=new Promise((ok,ng)=>{
+  if(window.jspdf)return ok();
+  const sc=document.createElement('script');
+  sc.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+  sc.onload=()=>ok();sc.onerror=()=>{jsLoad=null;ng(new Error('load'))};
+  document.head.appendChild(sc);
+}));
+let dl=null;
+if(window.claude&&window.claude.use)window.claude.use('downloads').then(d=>{dl=d}).catch(()=>{});
+const pad=n=>String(n).padStart(2,'0');
+function stamp(){const d=new Date();return {txt:`${d.getFullYear()}/${pad(d.getMonth()+1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`,file:`${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}`}}
+const FONT='"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",sans-serif';
+function drawChar(ctx,ch,cx,cy,size){
+  ctx.save();
+  if(PUN.has(ch)){ctx.font=`500 ${size}px ${FONT}`;ctx.fillText(ch,cx+size*.55,cy-size*.55)}
+  else if(SMALL.has(ch)){ctx.font=`500 ${size}px ${FONT}`;ctx.fillText(ch,cx+size*.12,cy-size*.12)}
+  else if(ROT.has(ch)){ctx.translate(cx,cy);ctx.rotate(Math.PI/2);ctx.font=`500 ${size}px ${FONT}`;ctx.fillText(ch,0,0)}
+  else{ctx.font=`500 ${size}px ${FONT}`;ctx.fillText(ch,cx,cy)}
+  ctx.restore();
+}
+function drawCell(ctx,cell,cx,cy,c){
+  const cs=chars(cell);
+  if(cs.length===1){drawChar(ctx,cs[0],cx,cy,c*.72);return}
+  const sz=c*.5;
+  drawChar(ctx,cs[0],cx,cy-c*.2,sz);
+  for(let k=1;k<cs.length;k++)drawChar(ctx,cs[k],cx,cy+c*.24,sz);
+}
+function pageCanvas(rows,p,total,st){
+  const W=2338,H=1654,mm=W/297;
+  const cv=document.createElement('canvas');cv.width=W;cv.height=H;
+  const ctx=cv.getContext('2d');
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);
+  const S=16,C=36,unitsW=S+(C+S)*21,gw=252*mm,u=gw/unitsW,gh=20*C*u;
+  const x0=(W-gw)/2,y0=(H-gh)/2;
+  ctx.strokeStyle=PC;ctx.lineWidth=Math.max(1.5,mm*.25);
+  ctx.strokeRect(x0,y0,gw,gh);
+  const colX=[];
+  let x=x0+S*u;
+  for(let k=0;k<21;k++){colX.push(x);x+=(C+S)*u}
+  colX.forEach((cx,k)=>{
+    ctx.strokeRect(cx,y0,C*u,gh);
+    if(k===10)return;
+    for(let r=1;r<20;r++){ctx.beginPath();ctx.moveTo(cx,y0+r*C*u);ctx.lineTo(cx+C*u,y0+r*C*u);ctx.stroke()}
+  });
+  ctx.fillStyle='#111';ctx.textAlign='center';ctx.textBaseline='middle';
+  for(let line=0;line<20;line++){
+    const row=rows[p*20+line]||[];
+    const k=line<10?20-line:19-line;
+    const cx=colX[k]+C*u/2;
+    for(let i=0;i<row.length&&i<20;i++)drawCell(ctx,row[i],cx,y0+(i+.5)*C*u,C*u);
+  }
+  ctx.fillStyle='#333';ctx.textAlign='left';ctx.textBaseline='alphabetic';
+  ctx.font=`400 ${Math.round(mm*3.6)}px ${FONT}`;
+  ctx.fillText(st,x0,y0-mm*4);
+  ctx.textAlign='right';
+  ctx.fillText(`${p+1} / ${total}`,x0+gw,y0+gh+mm*8);
+  return cv;
+}
+const pmsg=$('pmsg'),pb=$('printBtn'),base=pmsg.textContent;
+const say=(m,keep)=>{pmsg.textContent=m;clearTimeout(say.t);if(!keep)say.t=setTimeout(()=>pmsg.textContent=base,5000)};
+pb.addEventListener('click',async()=>{
+  if(pb.disabled)return;
+  pb.disabled=true;
+  try{
+    say('PDFを作成しています…',true);
+    const rows=layout(t.value,20);
+    const total=Math.max(1,Math.ceil(rows.length/20));
+    const st=stamp();
+    await loadPDF();
+    try{await document.fonts.load(`500 40px "Zen Kaku Gothic New"`,t.value.slice(0,20000)||'あ')}catch(e){}
+    const doc=new window.jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'a4'});
+    for(let p=0;p<total;p++){
+      say(`PDFを作成しています… ${p+1} / ${total}枚`,true);
+      if(p)doc.addPage('a4','landscape');
+      doc.addImage(pageCanvas(rows,p,total,st.txt).toDataURL('image/png'),'PNG',0,0,297,210,undefined,'FAST');
+      await new Promise(r=>setTimeout(r,0));
+    }
+    const name=`原稿用紙_${st.file}.pdf`;
+    if(dl){
+      try{await dl.save({filename:name,data:doc.output('blob')});say(`${total}枚分のPDFを保存しました。開いて印刷してください。`)}
+      catch(e){
+        if(e&&e.code==='declined')say('保存を取り消しました。');
+        else if(e&&e.code==='rate_limited')say('少し待ってからもう一度押してください。');
+        else if(e&&e.code==='host_unavailable')say('このアプリでは保存できません。ブラウザかパソコンで開いてください。');
+        else say('PDFを保存できませんでした。');
+      }
+    }else{doc.save(name);say(`${total}枚分のPDFを保存しました。開いて印刷してください。`)}
+  }catch(e){say('PDFを作成できませんでした。通信状態を確認して、もう一度お試しください。')}
+  finally{pb.disabled=false}
+});
+}
+{const pv=$('pagesV');let lock=false;
+pv.addEventListener('wheel',e=>{
+  if(Math.abs(e.deltaX)>Math.abs(e.deltaY)||!e.deltaY)return;
+  const max=pv.scrollWidth-pv.clientWidth,pos=Math.abs(pv.scrollLeft),dir=e.deltaY>0?1:-1;
+  if(max<=2||(dir>0&&pos>=max-2)||(dir<0&&pos<=2))return;
+  e.preventDefault();if(lock)return;lock=true;setTimeout(()=>lock=false,450);
+  pv.scrollBy({left:-dir*(pv.clientWidth+16),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+},{passive:false});}
+render();
+}
+</script>
+</body>
+</html>
