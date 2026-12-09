@@ -19,6 +19,15 @@
    LAYOUT laptop: editor + checker left 3/5, count + stats right 2/5; below, manuscript band. phone: title, count, editor, stats */
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#141210);--ink:light-dark(#1b1b1b,#efeae4);--mute:light-dark(#6b625c,#a89f97);--red:#DBE1F1;--acc:light-dark(#3a4a78,#DBE1F1);--wash:light-dark(#f5f7fc,#181b24);--line:light-dark(#d3d9ec,#3a4258);--panel:light-dark(#ffffff,#1c1917);--hi:light-dark(#fff1a8,#5a4a10)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* 配色: 背景#1A1B26 / 見出し・リンク#7AA2F7 / 本文#CCCCCC / 補足#7A7F96 / 区切り線#2E3043 */
+:root{color-scheme:dark;--bg:#1A1B26;--ink:#CCCCCC;--mute:#7A7F96;--line:#2E3043;--red:#7AA2F7;--acc:#7AA2F7;--head:#7AA2F7;--panel:#1F2130;--wash:#24283B;--bd:#4A4F68}
+h1,h2,.pg b,.chk .hd b{color:var(--head)}
+a{color:var(--head)}
+body .res h2{background:var(--wash);color:var(--head);border-bottom:1px solid var(--line)}
+body .res .box{border-color:var(--line)}
+body header{border-top-color:var(--line)}
+textarea,button,.chk,.seg,.seg button+button,.row input[type=number]{border-color:var(--bd)}
+.seg button{border-color:transparent}.seg button+button{border-left-color:var(--bd)}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.6 "Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",sans-serif;overflow-x:clip}
