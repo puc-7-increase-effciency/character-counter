@@ -1,3 +1,0 @@
-User-agent: *
-Allow: /
-Sitemap: https://ji1puc.com/sitemap.xml
